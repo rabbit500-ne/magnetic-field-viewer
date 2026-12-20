@@ -11,7 +11,7 @@ a{color:var(--accent)}
 .eyebrow{font-size:.74rem;letter-spacing:.16em;color:var(--accent);font-weight:700;margin:0 0 4px}
 .lead{color:var(--muted)}
 .top{margin-bottom:12px}
-button,select{font:inherit;color:var(--ink);background:var(--btn);border:1px solid var(--btnline);border-radius:9px;min-height:44px;padding:4px 12px;touch-action:manipulation}
+button,select{white-space:nowrap;font:inherit;color:var(--ink);background:var(--btn);border:1px solid var(--btnline);border-radius:9px;min-height:44px;padding:4px 12px;touch-action:manipulation}
 button.primary{background:#2d6f68;border-color:#59b3a6;font-weight:700;min-width:6.5em}
 button:active{filter:brightness(1.25)}
 button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
@@ -29,7 +29,7 @@ output{color:var(--accent);font-variant-numeric:tabular-nums}
 .bottom-left{bottom:8px;left:10px;width:min(240px,55%);font-size:.74rem;color:var(--muted);text-shadow:0 1px 2px #000}
 .legend .bar{height:8px;border-radius:8px;margin:3px 0 1px}
 .legend .ticks{display:flex;justify-content:space-between}
-.center{inset:0;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:.9rem;margin:0}
+.center{inset:0;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:.9rem;margin:0;padding:0 16px;text-align:center}
 .center[hidden]{display:none}
 .transport{display:grid;grid-template-columns:auto auto auto 1fr;gap:8px;align-items:center;margin-top:8px}
 .transport .phase{grid-column:1/-1;display:block}

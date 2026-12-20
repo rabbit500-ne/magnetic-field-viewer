@@ -27,7 +27,13 @@ let needsRender = true;
 
 // ---------- renderer / scene ----------
 const canvas = $("view");
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
+let renderer;
+try {
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
+} catch (err) {
+  window.__showError?.("この端末のブラウザーで3D表示（WebGL）が使えません。");
+  throw err;
+}
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
 const scene = new THREE.Scene();
 scene.background = new THREE.Color("#0b141d");
