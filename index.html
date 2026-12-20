@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="3相の回転磁場を3Dで回して、止めて、位相を動かしながら観察できるビューアー。">
+<meta name="theme-color" content="#101821">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="磁場ビューアー">
+<title>3相の回転磁場 | 磁場ビューアー</title>
+<link rel="stylesheet" href="css/app.css">
+<script type="importmap">
+{ "imports": {
+  "three": "./vendor/three/three.module.min.js",
+  "three/addons/": "./vendor/three/addons/"
+} }
+</script>
+</head>
+<body>
+<main>
+<header class="top">
+  <p class="eyebrow">MAGNETIC FIELD VIEWER · Phase 1</p>
+  <h1>3相の回転磁場</h1>
+  <p class="lead">3つのコイルに、タイミングを少しずつずらした交流電流を流すと、磁場がくるくる回ります。指で回して、止めて、時間を動かして確かめてみてください。</p>
+</header>
+
+<section id="stage" class="stage" aria-label="3D表示と再生操作">
+  <div class="viewport" id="viewport">
+    <canvas id="view" aria-label="3つのコイルと、その周りの磁場を示す3D図"></canvas>
+    <div class="overlay top-left" id="readout" aria-live="polite"></div>
+    <div class="overlay top-right">
+      <button type="button" data-view="top" aria-label="上から見る">上</button>
+      <button type="button" data-view="front" aria-label="正面から見る">正面</button>
+      <button type="button" data-view="side" aria-label="横から見る">横</button>
+      <button type="button" data-view="reset" aria-label="最初の視点に戻す">戻す</button>
+      <button type="button" id="fullscreen" aria-label="全画面表示の切り替え">全画面</button>
+    </div>
+    <div class="overlay bottom-left legend" aria-label="色の目盛り">
+      <span id="legendTitle">磁場の強さ</span>
+      <div class="bar" id="legendBar"></div>
+      <div class="ticks"><span id="legendLo"></span><span id="legendMid"></span><span id="legendHi"></span></div>
+    </div>
+    <p class="overlay center" id="loading">計算しています…</p>
+  </div>
+  <div class="transport" aria-label="再生操作">
+    <button type="button" id="play" class="primary" aria-label="再生と一時停止">一時停止</button>
+    <button type="button" id="stepBack" aria-label="5度戻す">−5°</button>
+    <button type="button" id="stepFwd" aria-label="5度進める">＋5°</button>
+    <label class="phase"><span>位相 <output id="phaseOut">0°</output></span>
+      <input type="range" id="phase" min="0" max="359" step="1" value="0" aria-describedby="phaseHelp"></label>
+    <select id="speed" aria-label="再生の速さ">
+      <option value="16">とても遅く（1周16秒）</option>
+      <option value="8">遅く（1周8秒）</option>
+      <option value="4" selected>ふつう（1周4秒）</option>
+      <option value="2">速く（1周2秒）</option>
+    </select>
+  </div>
+  <p class="hint" id="phaseHelp">1本指で回転、2本指でつまんで拡大・縮小、2本指でずらすと平行移動。位相は交流の1周期を0〜360°で表したもので、実際の1周期は 1/50 秒（20ミリ秒）です。画面ではゆっくり再生しています。</p>
+</section>
+
+<div class="cols">
+<section class="panel" aria-labelledby="hWave">
+  <h2 id="hWave">各コイルの電流</h2>
+  <canvas id="wave" class="wave" aria-label="3つのコイルの交流電流の波形と、いまの位相"></canvas>
+  <p class="note" id="presetNote"></p>
+  <div class="seg" role="radiogroup" aria-label="電流の流し方">
+    <button type="button" role="radio" data-preset="rotating" aria-checked="true">3相・正回転</button>
+    <button type="button" role="radio" data-preset="reversed" aria-checked="false">3相・逆回転</button>
+    <button type="button" role="radio" data-preset="single" aria-checked="false">単相</button>
+  </div>
+</section>
+
+<section class="panel" aria-labelledby="hLayers">
+  <h2 id="hLayers">表示するもの</h2>
+  <div class="toggles">
+    <label><input type="checkbox" id="showLines" checked> 磁力線</label>
+    <label><input type="checkbox" id="showArrows" checked> 断面の矢印</label>
+    <label><input type="checkbox" id="showCentre" checked> 中心の磁場（白い矢印）</label>
+    <label><input type="checkbox" id="showCurrent" checked> 電流の向き</label>
+    <label><input type="checkbox" id="showAxes" checked> XYZ軸</label>
+  </div>
+  <label class="field">矢印が表すもの
+    <select id="arrowField"><option value="B" selected>磁場 B</option><option value="E">電場 E（誘導電場のみ）</option></select></label>
+  <label class="field">断面
+    <select id="plane"><option value="xy" selected>水平面（z = 0）</option><option value="xz">縦の面（y = 0）</option><option value="yz">縦の面（x = 0）</option></select></label>
+  <label class="field">色の目盛り
+    <select id="scaleMode"><option value="fixed" selected>固定（配置どうしで比べられる）</option><option value="auto">自動（いま見えている範囲に合わせる）</option></select></label>
+</section>
+</div>
+
+<section class="panel explain" aria-labelledby="hExplain">
+  <h2 id="hExplain">いま何を見ているのか</h2>
+  <p><span class="tag known">既知の物理</span> 電線に電流を流すと、まわりに磁場ができます。輪にした電線（コイル）では、輪の中を貫く向きに磁場ができます。電流の向きが逆になれば、磁場の向きも逆になります。</p>
+  <p>画面の3つの輪がコイルです。中心のまわりに120°ずつ離して置き、どれも外向きに向けています。それぞれに50 Hzの交流電流（向きが1秒に50回行ったり来たりする電流）を流しています。</p>
+  <h3>なぜ磁場が回るのか</h3>
+  <p>3つのコイルの電流は、タイミングを1周期の3分の1（120°）ずつずらしています。下の波形で、赤・黄・青の山が順番にやってくるのが分かります。中心の磁場は3つのコイルの磁場を足したものなので、いちばん強いコイルの方向が赤→黄→青と移っていき、合わせた磁場の向きもそれにつれて回ります。足し合わせると、強さはほぼ一定のまま、向きだけが回るのがポイントです。</p>
+  <p>これは「回転磁場」と呼ばれ、工場や電車のモーター（誘導電動機）を回している仕組みと同じです。</p>
+  <h3>試してみてほしいこと</h3>
+  <ul>
+    <li><strong>一時停止して位相を動かす：</strong> 白い矢印（中心の磁場）が、位相と同じ角度だけ回ることが分かります。位相 90° なら Y の方向を向きます。</li>
+    <li><strong>「単相」に切り替える：</strong> 3つが同じタイミングだと、中心では打ち消し合って白い矢印が消えます。磁力線も回らず、伸び縮みするだけです。</li>
+    <li><strong>「逆回転」に切り替える：</strong> 電流の順番を入れ替えるだけで、回る向きが逆になります。</li>
+    <li><strong>「上」ボタンで真上から見る：</strong> 回転がいちばん分かりやすい見方です。</li>
+  </ul>
+  <h3>数値の意味</h3>
+  <p>コイルは半径4 cmの1巻き、電流の最大値は1 A、中心からコイルまでは10 cmです。中心の磁場は約1.2 µT（マイクロテスラ）で、地球の磁場（約30〜50 µT）の数十分の1です。色は磁場の強さで、青いほど弱く、赤いほど強くなります。コイルの導線のすぐそばがいちばん強くなります。</p>
+  <h3>研究とのつながり</h3>
+  <p>この配置は、研究の実験 AC-ROT-001 の基本配置（3つのコイルを120°ずつ、電流も120°ずつずらす）と同じ種類のものです。研究では、こうした回転する場が持つ「場の角運動量」などの量を、未知の現象を探す目印として計算しています。このページは回転磁場そのものを理解するためのもので、研究の計算結果は表示していません（後の段階で追加します）。</p>
+  <details>
+    <summary>数式で見る（詳しく知りたい人向け）</summary>
+    <p>コイル k（k = 0, 1, 2）の電流を I<sub>k</sub>(t) = I<sub>0</sub> cos(ωt − φ<sub>k</sub>)、φ<sub>k</sub> = 120°×k とします。磁場は電流に比例するので、1 A あたりの磁場 b<sub>k</sub>(r) を使って</p>
+    <p class="math">B(r, t) = Σ<sub>k</sub> I<sub>k</sub>(t) b<sub>k</sub>(r)</p>
+    <p>と書けます。中心では、コイル k の磁場はコイルの軸の向き n<sub>k</sub> = (cos φ<sub>k</sub>, sin φ<sub>k</sub>, 0) を向き、大きさはどれも同じ b<sub>0</sub> です。三角関数の和の公式から</p>
+    <p class="math">B(0, t) = b<sub>0</sub> I<sub>0</sub> Σ<sub>k</sub> cos(ωt − φ<sub>k</sub>) n<sub>k</sub> = (3/2) b<sub>0</sub> I<sub>0</sub> (cos ωt, sin ωt, 0)</p>
+    <p>となり、大きさ (3/2) b<sub>0</sub> I<sub>0</sub> は一定、向きの角度は ωt（＝画面の位相）です。b<sub>0</sub> = μ<sub>0</sub>a²/(2(a²+d²)<sup>3/2</sup>)（a = 4 cm、d = 10 cm）で、約 0.80 µT/A です。</p>
+    <p>1本のコイルの磁場は、完全楕円積分を使った厳密な式（ビオ・サバールの法則を輪について積分したもの）で、ブラウザーの中で計算しています。電場は誘導電場 E = −∂A/∂t だけを含めています（A はベクトルポテンシャル）。</p>
+  </details>
+</section>
+
+<section class="panel" aria-labelledby="hScope">
+  <h2 id="hScope">このモデルで扱える範囲</h2>
+  <p><span class="tag model">簡易モデル</span> ブラウザーの中で動く軽い計算です。研究用の精密な計算とは別物です。</p>
+  <ul class="scope">
+    <li>コイルは太さのない理想的な輪（1巻き）、まわりは真空です。</li>
+    <li>交流はゆっくり変わるとみなします（準静的。コイルの大きさが電磁波の波長 c/f よりずっと小さい場合に成り立ちます。50 Hz なら波長は約6000 km）。</li>
+    <li>電場は電流の変化が作る誘導電場だけです。導線にたまる電荷の電場、給電線、渦電流、鉄心などの磁性体は含みません。</li>
+    <li>導線から2 mm以内は計算しません（式が発散するため）。</li>
+    <li>磁力線は向きを示すための描画で、線の間隔は強さを表しません。強さは色で表しています。</li>
+  </ul>
+  <p class="note">ブラウザーの計算は、研究用 Python エンジンが出力した値と照合しています（1本のコイルと3コイル配置の数点で、相対誤差 1e-12 以下）。</p>
+</section>
+
+<footer class="foot">
+  <p>公開用のデモです。一般的な物理モデルからその場で計算しており、研究用の非公開データは含みません。</p>
+  <p><a href="https://github.com/rabbit500-ne/magnetic-field-viewer">ソースコード（GitHub）</a> · <a href="https://github.com/rabbit500-ne/magnetic-field-viewer/blob/main/docs/roadmap.md">今後の予定</a></p>
+</footer>
+</main>
+<noscript><p class="nojs">このページは JavaScript を使います。</p></noscript>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
