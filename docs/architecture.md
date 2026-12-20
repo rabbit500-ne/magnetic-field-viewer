@@ -21,6 +21,13 @@ Python 計算エンジン・自動探索                    静的 Web アプリ
 - 1本のコイルの磁場は完全楕円積分による厳密な式。時間変化する電流には、1 A あたりの場の重ね合わせ B(x, t) = Σ I_k(t) b_k(x) を使います。
 - 磁力線は位相 3° ごとに Web Worker が裏で計算してキャッシュします。断面の矢印と中心の磁場は毎フレーム計算します。
 
+## 条件の変更（Phase 2）
+
+- 編集中の配置（layout）は「輪に並べる」設定（ring）か、コイルを個別に置いたもの（custom）。`buildSystem()` で物理計算用の system に変換します。
+- 入力欄は `js/ui/editor.js` が `LIMITS` から作ります。値は確かめてから反映し、範囲外は理由を表示して何も変えません。
+- スライダーの変更は1フレームに1回まとめて反映します。断面の矢印と中心の磁場はその場で、磁力線は Web Worker が今の位相から順に計算し直します。
+- 設定の保存形式 `viewer-config/1`（SI 単位、右手系）：`frequency_hz`、`coils[]`（`center_m`、`normal`、`radius_m`、`turns`、`current_a`、`phase_deg`）、`magnets[]`（`center_m`、`radius_m`、`magnetization_a_per_m`）、画面の状態を戻すための `viewer`（研究側は無視）。研究側の `magnetic_field_explorer.viewer_config` が同じ形式を読み、正式な計算をします。
+
 ## データ契約（Phase 3 で使う予定の初版）
 
 `data/manifest.json` に索引を置き、ケースごとに設定と場のサンプルを分けます。

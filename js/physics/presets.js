@@ -1,7 +1,7 @@
 // Demo layouts built from general physics (公開用デモ). Geometry only:
 // no research results are stored here.
 
-const COLORS = ["#ff6b6b", "#ffd43b", "#4dabf7", "#69db7c", "#da77f2", "#ffa94d"];
+import { COLORS, defaultRing, defaultMagnet, ringCoils, buildSystem } from "./config.js";
 
 /**
  * Coils evenly around the z axis, each coil axis pointing outward from the
@@ -22,26 +22,37 @@ export function ring(phasesDeg, {
       radius, turns, amplitudeA, phaseDeg: ph,
     };
   });
-  return { coils, frequencyHz };
+  return { coils, magnets: [], frequencyHz };
 }
 
+const ringLayout = (over = {}, extra = {}) => {
+  const r = { ...defaultRing(), ...over };
+  return { mode: "ring", ring: r, coils: ringCoils(r), magnets: [], frequencyHz: 50, ...extra };
+};
+const coil = (center, normal, phaseDeg) => ({ center, normal, radius: 0.04, turns: 1, amplitudeA: 1, phaseDeg });
+
+/** Starting layouts offered in the editor ("ひな形"). Each build() returns a fresh layout. */
+export const TEMPLATES = {
+  rotating: { title: "3相・正回転（AC-ROT-001 と同じ種類）", build: () => ringLayout() },
+  reversed: { title: "3相・逆回転", build: () => ringLayout({ reverse: true }) },
+  single: { title: "単相（3つとも同じタイミング）", build: () => ringLayout({ phaseStep: 0 }) },
+  six: { title: "6コイル・60°ずつ", build: () => ringLayout({ count: 6, phaseStep: 60 }) },
+  tilted: { title: "3相を30°上に傾ける", build: () => ringLayout({ tilt: 30 }) },
+  crossed: { title: "2つのコイルを直角に置き、90°ずらす", build: () => ({
+    mode: "custom", ring: defaultRing(), magnets: [], frequencyHz: 50,
+    coils: [coil([0.1, 0, 0], [1, 0, 0], 0), coil([0, 0.1, 0], [0, 1, 0], 90)] }) },
+  stack: { title: "同じ軸に3段重ねる（上下方向）", build: () => ({
+    mode: "custom", ring: defaultRing(), magnets: [], frequencyHz: 50,
+    coils: [coil([0, 0, -0.06], [0, 0, 1], 0), coil([0, 0, 0], [0, 0, 1], 120), coil([0, 0, 0.06], [0, 0, 1], 240)] }) },
+  magnet: { title: "3相＋上に磁石", build: () => ringLayout({}, { magnets: [defaultMagnet()] }) },
+  magnetOnly: { title: "磁石だけ", build: () => ({
+    mode: "custom", ring: defaultRing(), coils: [], frequencyHz: 50,
+    magnets: [{ ...defaultMagnet(), z: 0, br: 1.2 }] }) },
+};
+
+// Phase 1 names, kept for the tests.
 export const PRESETS = {
-  rotating: {
-    title: "3相・正回転",
-    short: "正回転",
-    build: () => ring([0, 120, 240]),
-    note: "3つのコイルに120°ずつずらした電流を流すと、中心の磁場は強さをほぼ保ったまま上から見て左回り（反時計回り）に回ります。",
-  },
-  reversed: {
-    title: "3相・逆回転",
-    short: "逆回転",
-    build: () => ring([0, 240, 120]),
-    note: "コイル2と3の電流の順番を入れ替えただけで、回る向きが逆（時計回り）になります。",
-  },
-  single: {
-    title: "単相（比較用）",
-    short: "単相",
-    build: () => ring([0, 0, 0]),
-    note: "3つのコイルに同じタイミングの電流を流すと、中心では打ち消し合い、磁場は回りません。外側の磁場も向きは変わらず、強さが伸び縮みするだけです。",
-  },
+  rotating: { build: () => buildSystem(TEMPLATES.rotating.build()) },
+  reversed: { build: () => buildSystem(TEMPLATES.reversed.build()) },
+  single: { build: () => buildSystem(TEMPLATES.single.build()) },
 };
