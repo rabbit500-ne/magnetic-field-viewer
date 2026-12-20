@@ -140,7 +140,9 @@
 <script>
 // 読み込みや描画に失敗したとき、黙って止まらずに理由を画面に出す
 (function () {
-  function show(msg) {
+  function show(msg, fatal) {
+    if (window.__fatal) return;
+    if (fatal) window.__fatal = true;
     var el = document.getElementById("loading");
     if (!el) return;
     el.hidden = false;
