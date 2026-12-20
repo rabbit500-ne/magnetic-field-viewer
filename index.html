@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="description" content="3相の回転磁場を3Dで回して、止めて、位相を動かしながら観察できるビューアー。">
+<meta name="description" content="3相の回転磁場を3Dで回して、止めて、コイルや磁石の条件を変えながら観察できるビューアー。">
 <meta name="theme-color" content="#101821">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -20,9 +20,9 @@
 <body>
 <main>
 <header class="top">
-  <p class="eyebrow">MAGNETIC FIELD VIEWER · Phase 1</p>
+  <p class="eyebrow">MAGNETIC FIELD VIEWER · Phase 2</p>
   <h1>3相の回転磁場</h1>
-  <p class="lead">3つのコイルに、タイミングを少しずつずらした交流電流を流すと、磁場がくるくる回ります。指で回して、止めて、時間を動かして確かめてみてください。</p>
+  <p class="lead">3つのコイルに、タイミングを少しずつずらした交流電流を流すと、磁場がくるくる回ります。指で回して、止めて、時間を動かして確かめてみてください。下の「条件を変える」で、コイルの数や向き、電流、磁石を変えると、その場で計算し直します。</p>
 </header>
 
 <section id="stage" class="stage" aria-label="3D表示と再生操作">
@@ -56,7 +56,7 @@
       <option value="2">速く（1周2秒）</option>
     </select>
   </div>
-  <p class="hint" id="phaseHelp">1本指で回転、2本指でつまんで拡大・縮小、2本指でずらすと平行移動。位相は交流の1周期を0〜360°で表したもので、実際の1周期は 1/50 秒（20ミリ秒）です。画面ではゆっくり再生しています。</p>
+  <p class="hint" id="phaseHelp">1本指で回転、2本指でつまんで拡大・縮小、2本指でずらすと平行移動。位相は交流の1周期を0〜360°で表したもので、実際の1周期は <span id="periodText">20.0 ミリ秒（50 Hz）</span>です。画面ではゆっくり再生しています。</p>
 </section>
 
 <div class="cols">
@@ -65,9 +65,13 @@
   <canvas id="wave" class="wave" aria-label="3つのコイルの交流電流の波形と、いまの位相"></canvas>
   <p class="note" id="presetNote"></p>
   <div class="seg" role="radiogroup" aria-label="電流の流し方">
-    <button type="button" role="radio" data-preset="rotating" aria-checked="true">3相・正回転</button>
-    <button type="button" role="radio" data-preset="reversed" aria-checked="false">3相・逆回転</button>
+    <button type="button" role="radio" data-preset="rotating" aria-checked="true">正回転</button>
+    <button type="button" role="radio" data-preset="reversed" aria-checked="false">逆回転</button>
     <button type="button" role="radio" data-preset="single" aria-checked="false">単相</button>
+  </div>
+  <div class="motion">
+    <h3>中心の磁場の動き <span class="tag model">このモデルでの計算</span></h3>
+    <p id="motion" aria-live="polite"></p>
   </div>
 </section>
 
@@ -80,14 +84,63 @@
     <label><input type="checkbox" id="showCurrent" checked> 電流の向き</label>
     <label><input type="checkbox" id="showAxes" checked> XYZ軸</label>
   </div>
-  <label class="field">矢印が表すもの
-    <select id="arrowField"><option value="B" selected>磁場 B</option><option value="E">電場 E（誘導電場のみ）</option></select></label>
+  <label class="field">表示する場
+    <select id="field">
+      <option value="B" selected>磁場 B（磁力線と矢印）</option>
+      <option value="E">電場 E（電気力線と矢印、誘導電場のみ）</option>
+      <option value="BE">磁力線と、電場 E の矢印</option>
+    </select></label>
   <label class="field">断面
     <select id="plane"><option value="xy" selected>水平面（z = 0）</option><option value="xz">縦の面（y = 0）</option><option value="yz">縦の面（x = 0）</option></select></label>
   <label class="field">色の目盛り
     <select id="scaleMode"><option value="fixed" selected>固定（配置どうしで比べられる）</option><option value="auto">自動（いま見えている範囲に合わせる）</option></select></label>
 </section>
 </div>
+
+<section class="panel editor" id="editor" aria-labelledby="hEdit">
+  <h2 id="hEdit">条件を変える</h2>
+  <p class="note">スライダーか数で変えると、その場で計算し直します。それぞれの欄の右に、受け付ける範囲を書いています。範囲の外の値は理由を表示して受け付けません。</p>
+  <label class="field">ひな形から選ぶ
+    <select id="template">
+      <option value="" hidden>（自分で変えた配置）</option>
+      <option value="rotating" selected>3相・正回転（AC-ROT-001 と同じ種類）</option>
+      <option value="reversed">3相・逆回転</option>
+      <option value="single">単相（3つとも同じタイミング）</option>
+      <option value="six">6コイル・60°ずつ</option>
+      <option value="tilted">3相を30°上に傾ける</option>
+      <option value="crossed">2つのコイルを直角に置き、90°ずらす</option>
+      <option value="stack">同じ軸に3段重ねる（上下方向）</option>
+      <option value="magnet">3相＋上に磁石</option>
+      <option value="magnetOnly">磁石だけ</option>
+    </select></label>
+  <div class="rows" id="globalRows"></div>
+  <ul class="warn" id="warnings" hidden></ul>
+  <details open>
+    <summary>輪に並べる（全体の並べ方）</summary>
+    <p class="note" id="ringMode"></p>
+    <div class="rows" id="ringRows"></div>
+  </details>
+  <details>
+    <summary>コイルを1つずつ変える</summary>
+    <p class="note">ここで変えると、コイルを個別に置いた配置になります。軸の向きは、電流を正の向きに流したときに磁場ができる向きです。</p>
+    <div class="pick"><label>変えるコイル <select id="coilPick"></select></label>
+      <button type="button" id="addCoil">コイルを足す</button><button type="button" id="removeCoil">このコイルを消す</button></div>
+    <p class="note" id="noCoil" hidden>コイルはありません。「コイルを足す」で置けます。</p>
+    <div class="rows" id="coilRows"></div>
+  </details>
+  <details>
+    <summary>永久磁石（球）</summary>
+    <label class="check"><input type="checkbox" id="magnetOn"> 磁石の球を置く</label>
+    <p class="note">赤い半分が N 極（磁場が出ていく側）、青い半分が S 極です。向きは N 極が向く方向です。</p>
+    <div class="rows" id="magnetRows"></div>
+  </details>
+  <div class="io">
+    <button type="button" id="save">設定を保存（JSON）</button>
+    <label class="filebtn">設定を読み込む<input type="file" id="loadFile" accept=".json,application/json"></label>
+    <button type="button" id="resetLayout">最初の配置に戻す</button>
+  </div>
+  <p class="note" id="ioMsg" aria-live="polite">保存したファイルは、研究用の Python エンジン（magnetic_field_explorer.viewer_config）で読み込んで、正式に計算し直せます。</p>
+</section>
 
 <section class="panel explain" aria-labelledby="hExplain">
   <h2 id="hExplain">いま何を見ているのか</h2>
@@ -103,8 +156,17 @@
     <li><strong>「逆回転」に切り替える：</strong> 電流の順番を入れ替えるだけで、回る向きが逆になります。</li>
     <li><strong>「上」ボタンで真上から見る：</strong> 回転がいちばん分かりやすい見方です。</li>
   </ul>
+  <h3>条件を変えると何が変わるか</h3>
+  <ul>
+    <li><span class="tag known">既知の物理</span> <strong>電流や巻き数を2倍にする：</strong> 磁場も電場もすべて2倍になりますが、形は変わりません。色の目盛りを「固定」にしておくと、色が赤い方へ移るのが分かります。</li>
+    <li><span class="tag known">既知の物理</span> <strong>周波数を変える：</strong> 磁場 B の形と強さは変わりません。変わるのは、1周期にかかる本当の時間と、電場 E の強さ（周波数に比例）です。電場の表示に切り替えると違いが見えます。</li>
+    <li><strong>隣どうしの位相差を 120° からずらす：</strong> 中心の磁場は円ではなく楕円を描くようになり、1周期の中で強さが変わります。「中心の磁場の動き」の欄に、楕円の細さが数で出ます。</li>
+    <li><strong>コイルの数を変える：</strong> 位相差を 360° ÷ コイルの数 にすると、何個でも中心の磁場は円を描いて回ります。2個を向かい合わせに置くと、中心の磁場はどんな位相差でも回りません（中心では2つの磁場が同じ線の上にあるため）。</li>
+    <li><strong>傾ける：</strong> コイルの外側の磁力線が上下に非対称になります。中心の動きがどう変わるかは「中心の磁場の動き」で確かめてください。</li>
+    <li><span class="tag known">既知の物理</span> <strong>磁石を置く：</strong> 時間で変わらない磁場が、コイルの磁場に足されます（重ね合わせ）。中心の磁場の先端は、同じ形の円を描いたまま、磁石の磁場の分だけずれた位置を回ります。磁石の近くではコイルの磁場よりずっと強いので、色の目盛りは「自動」が見やすくなります。</li>
+  </ul>
   <h3>数値の意味</h3>
-  <p>コイルは半径4 cmの1巻き、電流の最大値は1 A、中心からコイルまでは10 cmです。中心の磁場は約1.2 µT（マイクロテスラ）で、地球の磁場（約30〜50 µT）の数十分の1です。色は磁場の強さで、青いほど弱く、赤いほど強くなります。コイルの導線のすぐそばがいちばん強くなります。</p>
+  <p>最初の配置では、コイルは半径4 cmの1巻き、電流の最大値は1 A、中心からコイルまでは10 cmです。中心の磁場は約1.2 µT（マイクロテスラ）で、地球の磁場（約30〜50 µT）の数十分の1です。色は磁場の強さで、青いほど弱く、赤いほど強くなります。コイルの導線のすぐそばがいちばん強くなります。</p>
   <h3>研究とのつながり</h3>
   <p>この配置は、研究の実験 AC-ROT-001 の基本配置（3つのコイルを120°ずつ、電流も120°ずつずらす）と同じ種類のものです。研究では、こうした回転する場が持つ「場の角運動量」などの量を、未知の現象を探す目印として計算しています。このページは回転磁場そのものを理解するためのもので、研究の計算結果は表示していません（後の段階で追加します）。</p>
   <details>
@@ -122,13 +184,18 @@
   <h2 id="hScope">このモデルで扱える範囲</h2>
   <p><span class="tag model">簡易モデル</span> ブラウザーの中で動く軽い計算です。研究用の精密な計算とは別物です。</p>
   <ul class="scope">
-    <li>コイルは太さのない理想的な輪（1巻き）、まわりは真空です。</li>
+    <li>コイルは太さのない理想的な輪、まわりは真空です。巻き数 N は電流を N 倍するだけとして扱います。</li>
+    <li>磁石は、一様に磁化した球として扱います。外側の磁場は正確に計算できますが（棒磁石を小さくした「双極子」の式と同じ）、球の内側は計算しません。磁石の強さは固定で、コイルの磁場で変わりません。コイルの電流も磁石の影響を受けません。</li>
     <li>交流はゆっくり変わるとみなします（準静的。コイルの大きさが電磁波の波長 c/f よりずっと小さい場合に成り立ちます。50 Hz なら波長は約6000 km）。</li>
     <li>電場は電流の変化が作る誘導電場だけです。導線にたまる電荷の電場、給電線、渦電流、鉄心などの磁性体は含みません。</li>
     <li>導線から2 mm以内は計算しません（式が発散するため）。</li>
     <li>磁力線は向きを示すための描画で、線の間隔は強さを表しません。強さは色で表しています。</li>
   </ul>
-  <p class="note">ブラウザーの計算は、研究用 Python エンジンが出力した値と照合しています（1本のコイルと3コイル配置の数点で、相対誤差 1e-12 以下）。</p>
+  <p class="note">ブラウザーの計算は、研究用 Python エンジンが出力した値と照合しています。1本のコイル、3コイル配置に加えて、5コイルを傾けた輪、同軸の3段（1 kHz）、3相＋磁石、磁石だけの4つの配置で、磁場と電場の両方を3つの位相で比べ、相対誤差は磁場で 1e-13、電場で 1e-11 より小さくなりました。</p>
+  <details>
+    <summary>入力ごとの範囲と理由</summary>
+    <div class="tablewrap"><table class="limits"><thead><tr><th>入力</th><th>範囲</th><th>理由</th></tr></thead><tbody id="limitsTable"></tbody></table></div>
+  </details>
 </section>
 
 <footer class="foot">

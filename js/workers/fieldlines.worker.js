@@ -25,7 +25,7 @@ function loop() {
   if (b === undefined) { job = null; return; }
   job.wanted = job.wanted.filter(w => w !== b);
   done.add(b);
-  const data = pack(traceLines(ev, (360 * b) / bins, seeds));
+  const data = pack(traceLines(ev, (360 * b) / bins, seeds, { kind: job.kind }));
   self.postMessage({ type: "bin", id, bin: b, ...data }, [data.points.buffer, data.mags.buffer, data.offsets.buffer]);
   setTimeout(loop, 0);
 }
@@ -34,7 +34,8 @@ self.onmessage = (e) => {
   const m = e.data;
   if (m.type === "start") {
     const ev = makeEvaluator(m.system);
-    job = { id: m.id, ev, seeds: defaultSeeds(m.system), bins: m.bins, done: new Set(), wanted: [m.want ?? 0] };
+    const kind = m.kind === "E" ? "E" : "B";
+    job = { id: m.id, ev, kind, seeds: defaultSeeds(m.system, { kind }), bins: m.bins, done: new Set(), wanted: [m.want ?? 0] };
     setTimeout(loop, 0);
   } else if (m.type === "want" && job && job.id === m.id) {
     if (!job.done.has(m.bin)) job.wanted.unshift(m.bin);
