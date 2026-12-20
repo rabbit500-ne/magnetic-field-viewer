@@ -36,8 +36,11 @@ docs/                 ロードマップ、設計、公開範囲
 ## テスト
 
 ```sh
+npm i --no-save jsdom   # 画面全体の起動テスト用（無ければそのテストだけ飛ばします）
 node --test tests/*.test.mjs
 ```
+
+`tests/dom-smoke.test.mjs` は、GPU を使わない描画の代役を入れてページ全体を起動し、再生・位相・切り替え・視点・全画面の操作でエラーが出ないことを確かめます。実際の3D描画の見た目は、実機のブラウザーで確認します。
 
 研究用 Python エンジンが出力した参照値（`tests/fixtures/python-engine.json`、一般的なデモ配置のみ）と、ブラウザー側の計算を照合します。
 

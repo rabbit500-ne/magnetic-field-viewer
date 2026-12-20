@@ -31,7 +31,7 @@ let renderer;
 try {
   renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
 } catch (err) {
-  window.__showError?.("この端末のブラウザーで3D表示（WebGL）が使えません。");
+  window.__showError?.("このブラウザーでは3D表示（WebGL）が使えません。別のブラウザーか端末で開いてみてください。", true);
   throw err;
 }
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
