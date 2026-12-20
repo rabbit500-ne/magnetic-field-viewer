@@ -31,6 +31,20 @@ const ringLayout = (over = {}, extra = {}) => {
 };
 const coil = (center, normal, phaseDeg) => ({ center, normal, radius: 0.04, turns: 1, amplitudeA: 1, phaseDeg });
 
+/**
+ * Four coils at the vertices of a regular tetrahedron centred on the origin,
+ * distance from it, each axis pointing at the centre. One edge lies on top
+ * along x (z = +h), the opposite edge at the bottom along y (z = -h):
+ * A = (s, 0, h), B = (0, s, -h), C = (-s, 0, h), D = (0, -s, -h),
+ * s = distance·√(2/3), h = distance/√3. With phases 0°, 90°, 180°, 270° the
+ * coils' moments add to a vector that turns in the plane z = 0 about +z.
+ */
+export function tetrahedron(phasesDeg = [0, 90, 180, 270], distance = 0.10) {
+  const s = distance * Math.sqrt(2 / 3), h = distance / Math.sqrt(3);
+  const v = [[s, 0, h], [0, s, -h], [-s, 0, h], [0, -s, -h]];
+  return v.map((c, k) => coil(c, c.map(x => -x / distance), phasesDeg[k]));
+}
+
 /** Starting layouts offered in the editor ("ひな形"). Each build() returns a fresh layout. */
 export const TEMPLATES = {
   rotating: { title: "3相・正回転（AC-ROT-001 と同じ種類）", build: () => ringLayout() },
@@ -44,6 +58,8 @@ export const TEMPLATES = {
   stack: { title: "同じ軸に3段重ねる（上下方向）", build: () => ({
     mode: "custom", ring: defaultRing(), magnets: [], frequencyHz: 50,
     coils: [coil([0, 0, -0.06], [0, 0, 1], 0), coil([0, 0, 0], [0, 0, 1], 120), coil([0, 0, 0.06], [0, 0, 1], 240)] }) },
+  tetrahedron: { title: "正四面体の頂点に4つ、中心向き・90°ずつ", build: () => ({
+    mode: "custom", ring: defaultRing(), magnets: [], frequencyHz: 50, coils: tetrahedron() }) },
   magnet: { title: "3相＋上に磁石", build: () => ringLayout({}, { magnets: [defaultMagnet()] }) },
   magnetOnly: { title: "磁石だけ", build: () => ({
     mode: "custom", ring: defaultRing(), coils: [], frequencyHz: 50,
