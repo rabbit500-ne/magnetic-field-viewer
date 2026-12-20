@@ -142,3 +142,24 @@ test("axis angles round-trip", () => {
     assert.ok(Math.abs(a.azimuth - az) < 1e-6 && Math.abs(a.elevation - el) < 1e-6, `${az},${el}`);
   }
 });
+
+test("tetrahedron template: a regular tetrahedron, axes at the centre, moment turning about +z", () => {
+  const cs = TEMPLATES.tetrahedron.build().coils;
+  assert.equal(cs.length, 4);
+  const d = (a, b) => Math.hypot(...a.map((v, i) => v - b[i]));
+  const edges = [];
+  for (let i = 0; i < 4; i++) {
+    assert.ok(Math.abs(Math.hypot(...cs[i].center) - 0.10) < 1e-12);
+    const n = cs[i].normal, c = cs[i].center;
+    assert.ok(d(n, c.map(x => -x / 0.10)) < 1e-12);  // unit axis pointing at the centre
+    for (let j = i + 1; j < 4; j++) edges.push(d(cs[i].center, cs[j].center));
+  }
+  for (const e of edges) assert.ok(Math.abs(e - edges[0]) < 1e-12);
+  // total moment Σ n_k cos(θ - φ_k) stays in z = 0, keeps its length and turns about +z
+  const m = th => [0, 1, 2].map(k => cs.reduce((acc, c) => acc + c.normal[k] * Math.cos(th - c.phaseDeg * Math.PI / 180), 0));
+  const a = m(0), b = m(Math.PI / 2);
+  assert.ok(Math.abs(a[2]) < 1e-12 && Math.abs(b[2]) < 1e-12);
+  assert.ok(Math.abs(Math.hypot(...a) - Math.hypot(...b)) < 1e-12);
+  assert.ok(a[0] * b[1] - a[1] * b[0] > 0);
+  assert.equal(layoutWarnings(buildSystem(TEMPLATES.tetrahedron.build())).length, 0);
+});
